@@ -41,6 +41,53 @@ O que **NÃO funciona / NÃO existe**:
 
 ---
 
+## 🔍 Análise Profunda de Arquitetura e Anti-Patterns (Junho/2026)
+
+Foi realizada uma varredura completa no projeto e identificamos **gambiarras críticas** e desvios de boas práticas em Python/Flet que devem ser corrigidos na [STORY-14.05](#story-1405-refatoração-de-arquitetura-anti-patterns--gambiarras) antes da adição de novas funcionalidades:
+
+1. **Supressão Silenciosa de Erros (Error Swallowing)**
+   - *Onde*: `kubeidea/kube/resources.py`
+   - *Problema*: Todas as listagens (ex: `list_pods`) e CRUDs possuem um bloco `except Exception: return []` ou `return False` genérico. Isso mascara falhas de conectividade, timeouts e falta de permissão RBAC. O usuário vê uma tela vazia em vez de saber por que falhou.
+   - *Solução*: Remover os try/except genéricos nos adapters, lançar exceções específicas e tratá-las na camada de UI exibindo *SnackBars* ou painéis de erro.
+2. **Quebra do Open/Closed Principle (Switch-Cases Gigantes)**
+   - *Onde*: `kubeidea/kube/resources.py`, `ui/views/_explorer_detail.py` e `ui/views/_explorer_rows.py`.
+   - *Problema*: Uso de mega-dicionários globais (como `_KIND_API_MAP`, `_INFO_BUILDERS`, `_ROW_BUILDERS`) mapeando strings literais para funções hardcoded. O arquivo `resources.py` já passa de 1000 linhas.
+   - *Solução*: Implementar o padrão **Strategy** ou herança polimórfica (ex: uma classe base abstrata `ResourceAdapter` onde cada recurso implementa seus próprios métodos `load()`, `build_ui_row()`, e `build_ui_detail()`).
+3. **Monolitismo de Testes**
+   - *Onde*: `tests/test_resources.py`
+   - *Problema*: Arquivo gigante (mais de 65KB e 1500 linhas) contendo repetição excessiva de código de setup de Mocks manuais, o que torna a manutenção insustentável.
+   - *Solução*: Utilizar intensamente `pytest.mark.parametrize` e extrair a lógica repetitiva de Mocks para *fixtures* genéricas no `conftest.py`.
+4. **Problemas Práticos com Flet (Bloqueio de UI)**
+   - *Onde*: `ui/views/explorer.py` (`_render_all_categories`) e módulos de view.
+   - *Problema*: Loops imensos (`for resource in items: lv.controls.append(...)`) executados de forma imperativa. Falta encapsulamento de estado em componentes granulares.
+   - *Solução*: Criar controles independentes extraindo a lógica visual para classes dedicadas, e utilizar de forma correta as capacidades assíncronas e features otimizadas (`first_item_prototype=True`) de `ListViews` do Flet para grandes datasets.
+
+### Plano de Ação Detalhado de Correções
+
+Para resolver as gambiarras arquiteturais e o débito técnico com segurança (sem quebrar as funcionalidades existentes), a refatoração deve seguir a seguinte ordem de execução estrita (representada nas TASKS da STORY-14.05):
+
+**Passo 1: Foundation & Tratamento de Erros (TASK-14.05.02)**
+- Criar o módulo genérico `kubeidea.core.exceptions` com exceções padronizadas do domínio (`KubeAPIError`, `ResourceNotFoundError`, `RBACAccessError`).
+- Atualizar o `kube/client.py` para levantar essas exceções.
+- Remover os blocos silenciosos `except Exception: return []` de `kube/resources.py`. Atualizar o `ExplorerView` para capturar as falhas e engatilhar *SnackBars* visuais e estados de "Erro" na UI, garantindo transparência para o usuário final.
+
+**Passo 2: Injeção de Dependência e Pattern Strategy (TASK-14.05.01)**
+- Criar uma interface base `BaseResourceAdapter` (ex: em `kubeidea/kube/adapters/base.py`).
+- Extrair a lógica do imenso `kubeidea/kube/resources.py` dividindo-a em pequenas classes adaptadoras específicas (ex: `PodAdapter`, `DeploymentAdapter`).
+- Substituir o *switch-case* e os mega-dicionários globais (`_KIND_API_MAP`, etc) por um Registro dinâmico de instâncias instanciadas sob demanda para facilitar escalabilidade e manutenibilidade (Open/Closed Principle).
+
+**Passo 3: Modernização de UI Flet e Desacoplamento (TASK-14.05.03)**
+- Migrar a arquitetura baseada em funções procedurais em `_explorer_rows.py` e `_explorer_detail.py` para Componentes isolados instanciados via classes, implementando a construção via herança de instâncias Flet (ex: isolar ciclos de vida em `did_mount` e `will_unmount`).
+- Habilitar propriedades otimizadas do Flet em grandes ListViews como `first_item_prototype=True`.
+- Retirar o bloqueio explícito da Thread UI delegando iterações pesadas e renderizações longas com paginação lazy (lotes) suportado via assincronismo real e chamadas ao `page.run_task()`.
+
+**Passo 4: Saneamento e Modularização de Testes (TASK-14.05.04)**
+- Criar um `conftest.py` para registrar Mocks centrais globais do Client Kubernetes (reduzindo centenas de repetições).
+- Retalhar o gigantesco arquivo `test_resources.py` (65KB) em test suites orientadas a contexto: `test_pods.py`, `test_deployments.py`, `test_services.py`, etc.
+- Empregar maciçamente `@pytest.mark.parametrize` para varrer cenários de teste na nova arquitetura baseada nos Adaptadores, unificando as asserções.
+
+---
+
 ## EPIC-01: Resource Explorer Completo
 
 > **Objetivo**: Transformar o explorer de uma lista simplificada em um painel completo de visualização, inspeção e gestão de recursos Kubernetes.
@@ -613,6 +660,17 @@ O que **NÃO funciona / NÃO existe**:
 | TASK-14.04.02 | Task | Atualizar `docs/architecture.md` refletindo estado real | ⬚ |
 | TASK-14.04.03 | Task | Atualizar `README.md` — separar "Features implementadas" de "Planejadas" | ⬚ |
 
+### STORY-14.05: Refatoração de Arquitetura (Anti-patterns & Gambiarras)
+
+> Identificado após análise profunda: O código sofre de problemas estruturais que dificultarão a manutenção, como supressão de erros globais, funções gigantes baseadas em switch-case de strings e testes excessivamente repetitivos.
+
+| ID | Tipo | Descrição | Status |
+|---|---|---|---|
+| TASK-14.05.01 | Task | **Strategy Pattern em Resources**: Eliminar dicionários globais (`_KIND_API_MAP`, `_INFO_BUILDERS`) e implementar um padrão OOP (ex: `ResourceAdapter`) para lidar com listagem/detalhes de recursos sem ferir o princípio Open/Closed. | ⬚ |
+| TASK-14.05.02 | Task | **Tratamento de Erros Eficaz**: Remover os `except Exception:` genéricos em `kube/resources.py` que retornam listas vazias silenciosamente. Propagar os erros da API do K8s (ex: 403 Forbidden) para a UI exibir de forma visível ao usuário. | ⬚ |
+| TASK-14.05.03 | Task | **Componentização Flet**: Refatorar `_explorer_rows.py` e `_explorer_detail.py` transformando o excesso de funções "builder" procedurais em classes orientadas a componentes, isolando estado interno. | ⬚ |
+| TASK-14.05.04 | Task | **Otimização de Testes Monolíticos**: Refatorar `test_resources.py` (atualmente com +65KB e extrema repetição) utilizando `pytest.mark.parametrize` e fixtures dinâmicas para reduzir o boilerplate de mocks. | ⬚ |
+
 ---
 
 ## Resumo por EPIC
@@ -632,8 +690,8 @@ O que **NÃO funciona / NÃO existe**:
 | EPIC-11 | CLI Interface | 1 | 7 | 🟢 Baixa |
 | EPIC-12 | DevSecOps & Quality | 4 | 16 | 🟠 Alta |
 | EPIC-13 | UX & Polish | 9 | 33 | 🟢 Baixa |
-| EPIC-14 | Limpeza Técnica & Debt | 4 | 14 | 🟡 Média |
-| **TOTAL** | | **46** | **191** | |
+| EPIC-14 | Limpeza Técnica & Debt | 5 | 18 | 🟡 Média |
+| **TOTAL** | | **47** | **195** | |
 
 ---
 

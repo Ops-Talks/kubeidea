@@ -17,25 +17,7 @@ from typing import Any
 import flet as ft
 
 from kubeidea.core.context import AppContext
-from kubeidea.kube.resources import (
-    list_configmaps,
-    list_cronjobs,
-    list_daemonsets,
-    list_deployments,
-    list_events,
-    list_hpa,
-    list_ingresses,
-    list_jobs,
-    list_networkpolicies,
-    list_nodes,
-    list_persistentvolumeclaims,
-    list_persistentvolumes,
-    list_pods,
-    list_secrets,
-    list_serviceaccounts,
-    list_services,
-    list_statefulsets,
-)
+from kubeidea.kube.adapters import AdapterRegistry
 from kubeidea.ui.views._explorer_detail import DetailPanel
 from kubeidea.ui.views._explorer_rows import (
     CATEGORIES,
@@ -44,27 +26,6 @@ from kubeidea.ui.views._explorer_rows import (
 )
 
 logger = logging.getLogger(__name__)
-
-# ── Loader registry (kind → callable) ────────────────────────────
-_LOADERS: dict[str, Any] = {
-    "Pod": list_pods,
-    "Deployment": list_deployments,
-    "StatefulSet": list_statefulsets,
-    "DaemonSet": list_daemonsets,
-    "Job": list_jobs,
-    "CronJob": list_cronjobs,
-    "Service": list_services,
-    "Ingress": list_ingresses,
-    "NetworkPolicy": list_networkpolicies,
-    "ConfigMap": list_configmaps,
-    "Secret": list_secrets,
-    "ServiceAccount": list_serviceaccounts,
-    "PersistentVolume": list_persistentvolumes,
-    "PersistentVolumeClaim": list_persistentvolumeclaims,
-    "Node": list_nodes,
-    "HorizontalPodAutoscaler": list_hpa,
-    "Event": list_events,
-}
 
 # Resources whose loader does NOT accept a namespace argument
 _CLUSTER_SCOPED: set[str] = {"Node", "PersistentVolume"}
@@ -301,27 +262,44 @@ class ExplorerView(ft.Column):
         self._ns_dropdown.options = [ft.DropdownOption(key=ns) for ns in self._ctx.namespaces]
         self._ns_dropdown.value = self._ctx.current_namespace
 
-        await asyncio.to_thread(self._load_all_resources)
+        errors = await asyncio.to_thread(self._load_all_resources)
         self._render_all_categories()
+        
+        if errors:
+            self._page.snack_bar = ft.SnackBar(
+                content=ft.Text(f"Errors loading some resources:\n" + "\n".join(errors)),
+                bgcolor=ft.Colors.RED_800,
+            )
+            self._page.snack_bar.open = True
+
         self._page.update()
 
     # ── data loading ──────────────────────────────────────────────
 
-    def _load_all_resources(self) -> None:
+    def _load_all_resources(self) -> list[str]:
         """Fetch every resource kind from the cluster."""
         client = self._ctx.api_client
+        errors = []
         if not client:
-            return
+            return errors
         ns = self._ctx.current_namespace
-        for kind, loader in _LOADERS.items():
+        
+        from kubeidea.core.exceptions import KubeAPIError
+        
+        for adapter in AdapterRegistry.get_all():
+            kind = adapter.kind
             try:
-                if kind in _CLUSTER_SCOPED:
-                    self._data[kind] = loader(client)
-                else:
-                    self._data[kind] = loader(client, ns)
+                self._data[kind] = adapter.list_items(client, namespace=ns)
+            except KubeAPIError as exc:
+                logger.warning("API Error loading %s: %s", kind, exc)
+                self._data[kind] = []
+                errors.append(f"{kind}: {exc}")
             except Exception as exc:
                 logger.warning("Failed to load %s: %s", kind, exc)
                 self._data[kind] = []
+                errors.append(f"{kind}: Unexpected error")
+                
+        return errors
 
     # ── rendering ─────────────────────────────────────────────────
 

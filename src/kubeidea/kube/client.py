@@ -46,8 +46,12 @@ class KubeConfigManager:
                 )
                 for ctx in contexts
             ]
-        except Exception:
-            return []
+        except FileNotFoundError as exc:
+            from kubeidea.core.exceptions import KubeAPIError
+            raise KubeAPIError(f"Kubeconfig file not found: {self.kubeconfig_path}") from exc
+        except Exception as exc:
+            from kubeidea.core.exceptions import KubeAPIError
+            raise KubeAPIError(f"Failed to list contexts: {exc}") from exc
 
     def load_context(self, context_name: str) -> Any:
         """Load a specific kubeconfig context and return an API client.
@@ -59,6 +63,11 @@ class KubeConfigManager:
             A configured ``kubernetes.client.ApiClient`` for the given context.
         """
         from kubernetes import client, config
+        from kubeidea.core.exceptions import KubeAPIError
 
-        config.load_kube_config(config_file=self.kubeconfig_path, context=context_name)
-        return client.ApiClient()
+        try:
+            config.load_kube_config(config_file=self.kubeconfig_path, context=context_name)
+            return client.ApiClient()
+        except Exception as exc:
+            raise KubeAPIError(f"Failed to load context {context_name}: {exc}") from exc
+

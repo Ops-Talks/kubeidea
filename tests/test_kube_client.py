@@ -24,6 +24,8 @@ def test_kube_config_manager_default_path() -> None:
 
 def test_list_contexts_graceful_on_missing_file() -> None:
     """list_contexts should return empty list when kubeconfig is missing."""
+    import pytest
+    from kubeidea.core.exceptions import KubeAPIError
     mgr = KubeConfigManager(kubeconfig_path="/tmp/nonexistent-kubeconfig")
-    contexts = mgr.list_contexts()
-    assert contexts == []
+    with pytest.raises(KubeAPIError, match="Kubeconfig file not found"):
+        mgr.list_contexts()

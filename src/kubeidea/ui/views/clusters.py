@@ -80,8 +80,37 @@ class ClustersView(ft.Column):
     # ── data ──────────────────────────────────────────────────────────
 
     def _load_contexts(self) -> None:
-        self._contexts = self._manager.list_contexts()
         self._context_list.controls.clear()
+        
+        try:
+            self._contexts = self._manager.list_contexts()
+        except Exception as exc:
+            self._contexts = []
+            self._status_text.value = f"Error: {exc}"
+            self._status_text.color = ft.Colors.RED_400
+            self._context_list.controls.append(
+                ft.Container(
+                    content=ft.Column(
+                        controls=[
+                            ft.Icon(ft.Icons.ERROR_OUTLINE, size=40, color=ft.Colors.RED_400),
+                            ft.Text("Failed to load kubeconfig", size=14),
+                            ft.Text(
+                                str(exc),
+                                size=11,
+                                color=ft.Colors.GREY_500,
+                            ),
+                        ],
+                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                        spacing=8,
+                    ),
+                    alignment=ft.Alignment(0, 0),
+                    expand=True,
+                    padding=40,
+                )
+            )
+            if self._page.controls:
+                self._page.update()
+            return
 
         if not self._contexts:
             self._status_text.value = f"No contexts found in {self._manager.kubeconfig_path}"

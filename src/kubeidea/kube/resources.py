@@ -82,9 +82,9 @@ def list_pods(api_client: Any, namespace: str = "default") -> list[PodInfo]:
     try:
         v1 = CoreV1Api(api_client=api_client)
         pod_list = v1.list_namespaced_pod(namespace=namespace)
-    except Exception:
-        logger.exception("Failed to list pods in namespace %s", namespace)
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     results: list[PodInfo] = []
     for pod in pod_list.items:
@@ -146,9 +146,9 @@ def list_deployments(api_client: Any, namespace: str = "default") -> list[Deploy
     try:
         apps = AppsV1Api(api_client=api_client)
         dep_list = apps.list_namespaced_deployment(namespace=namespace)
-    except Exception:
-        logger.exception("Failed to list deployments in namespace %s", namespace)
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     return [
         DeploymentInfo(
@@ -178,9 +178,9 @@ def list_services(api_client: Any, namespace: str = "default") -> list[ServiceIn
     try:
         v1 = CoreV1Api(api_client=api_client)
         svc_list = v1.list_namespaced_service(namespace=namespace)
-    except Exception:
-        logger.exception("Failed to list services in namespace %s", namespace)
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     results: list[ServiceInfo] = []
     for svc in svc_list.items:
@@ -216,9 +216,9 @@ def list_nodes(api_client: Any) -> list[NodeInfo]:
     try:
         v1 = CoreV1Api(api_client=api_client)
         node_list = v1.list_node()
-    except Exception:
-        logger.exception("Failed to list nodes")
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     results: list[NodeInfo] = []
     for node in node_list.items:
@@ -264,9 +264,9 @@ def list_configmaps(api_client: Any, namespace: str = "default") -> list[ConfigM
     try:
         v1 = CoreV1Api(api_client=api_client)
         cm_list = v1.list_namespaced_config_map(namespace=namespace)
-    except Exception:
-        logger.exception("Failed to list configmaps in namespace %s", namespace)
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     return [
         ConfigMapInfo(
@@ -292,9 +292,9 @@ def list_secrets(api_client: Any, namespace: str = "default") -> list[SecretInfo
     try:
         v1 = CoreV1Api(api_client=api_client)
         sec_list = v1.list_namespaced_secret(namespace=namespace)
-    except Exception:
-        logger.exception("Failed to list secrets in namespace %s", namespace)
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     return [
         SecretInfo(
@@ -321,9 +321,9 @@ def list_ingresses(api_client: Any, namespace: str = "default") -> list[IngressI
     try:
         net = NetworkingV1Api(api_client=api_client)
         ing_list = net.list_namespaced_ingress(namespace=namespace)
-    except Exception:
-        logger.exception("Failed to list ingresses in namespace %s", namespace)
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     results: list[IngressInfo] = []
     for ing in ing_list.items:
@@ -364,9 +364,9 @@ def list_jobs(api_client: Any, namespace: str = "default") -> list[JobInfo]:
     try:
         batch = BatchV1Api(api_client=api_client)
         job_list = batch.list_namespaced_job(namespace=namespace)
-    except Exception:
-        logger.exception("Failed to list jobs in namespace %s", namespace)
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     results: list[JobInfo] = []
     for job in job_list.items:
@@ -412,9 +412,9 @@ def list_cronjobs(api_client: Any, namespace: str = "default") -> list[CronJobIn
     try:
         batch = BatchV1Api(api_client=api_client)
         cj_list = batch.list_namespaced_cron_job(namespace=namespace)
-    except Exception:
-        logger.exception("Failed to list cronjobs in namespace %s", namespace)
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     return [
         CronJobInfo(
@@ -443,9 +443,9 @@ def list_statefulsets(api_client: Any, namespace: str = "default") -> list[State
     try:
         apps = AppsV1Api(api_client=api_client)
         ss_list = apps.list_namespaced_stateful_set(namespace=namespace)
-    except Exception:
-        logger.exception("Failed to list statefulsets in namespace %s", namespace)
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     return [
         StatefulSetInfo(
@@ -472,9 +472,9 @@ def list_daemonsets(api_client: Any, namespace: str = "default") -> list[DaemonS
     try:
         apps = AppsV1Api(api_client=api_client)
         ds_list = apps.list_namespaced_daemon_set(namespace=namespace)
-    except Exception:
-        logger.exception("Failed to list daemonsets in namespace %s", namespace)
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     return [
         DaemonSetInfo(
@@ -502,9 +502,9 @@ def list_persistentvolumes(api_client: Any) -> list[PersistentVolumeInfo]:
     try:
         v1 = CoreV1Api(api_client=api_client)
         pv_list = v1.list_persistent_volume()
-    except Exception:
-        logger.exception("Failed to list persistent volumes")
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     results: list[PersistentVolumeInfo] = []
     for pv in pv_list.items:
@@ -540,9 +540,9 @@ def list_persistentvolumeclaims(api_client: Any, namespace: str = "default") -> 
     try:
         v1 = CoreV1Api(api_client=api_client)
         pvc_list = v1.list_namespaced_persistent_volume_claim(namespace=namespace)
-    except Exception:
-        logger.exception("Failed to list PVCs in namespace %s", namespace)
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     results: list[PersistentVolumeClaimInfo] = []
     for pvc in pvc_list.items:
@@ -576,9 +576,9 @@ def list_hpa(api_client: Any, namespace: str = "default") -> list[HPAInfo]:
     try:
         auto = AutoscalingV2Api(api_client=api_client)
         hpa_list = auto.list_namespaced_horizontal_pod_autoscaler(namespace=namespace)
-    except Exception:
-        logger.exception("Failed to list HPAs in namespace %s", namespace)
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     return [
         HPAInfo(
@@ -611,9 +611,9 @@ def list_networkpolicies(api_client: Any, namespace: str = "default") -> list[Ne
     try:
         net = NetworkingV1Api(api_client=api_client)
         np_list = net.list_namespaced_network_policy(namespace=namespace)
-    except Exception:
-        logger.exception("Failed to list network policies in namespace %s", namespace)
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     return [
         NetworkPolicyInfo(
@@ -640,9 +640,9 @@ def list_serviceaccounts(api_client: Any, namespace: str = "default") -> list[Se
     try:
         v1 = CoreV1Api(api_client=api_client)
         sa_list = v1.list_namespaced_service_account(namespace=namespace)
-    except Exception:
-        logger.exception("Failed to list service accounts in namespace %s", namespace)
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     return [
         ServiceAccountInfo(
@@ -678,9 +678,9 @@ def list_events(
             )
         else:
             ev_list = v1.list_namespaced_event(namespace=namespace)
-    except Exception:
-        logger.exception("Failed to list events in namespace %s", namespace)
-        return []
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"API request failed: {exc}") from exc
 
     results: list[EventInfo] = []
     for ev in ev_list.items:
@@ -820,9 +820,9 @@ def delete_resource(api_client: Any, kind: str, name: str, namespace: str = "def
             logger.warning("delete_resource: unsupported kind %s", kind)
             return False
         return True
-    except Exception:
-        logger.exception("Failed to delete %s/%s in %s", kind, name, namespace)
-        return False
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"Action failed: {exc}") from exc
 
 
 def scale_resource(
@@ -853,9 +853,9 @@ def scale_resource(
             logger.warning("scale_resource: unsupported kind %s", kind)
             return False
         return True
-    except Exception:
-        logger.exception("Failed to scale %s/%s in %s", kind, name, namespace)
-        return False
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"Action failed: {exc}") from exc
 
 
 def restart_resource(api_client: Any, kind: str, name: str, namespace: str) -> bool:
@@ -892,9 +892,9 @@ def restart_resource(api_client: Any, kind: str, name: str, namespace: str) -> b
             logger.warning("restart_resource: unsupported kind %s", kind)
             return False
         return True
-    except Exception:
-        logger.exception("Failed to restart %s/%s in %s", kind, name, namespace)
-        return False
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"Action failed: {exc}") from exc
 
 
 # ---------------------------------------------------------------------------
@@ -1020,6 +1020,6 @@ def apply_resource(api_client: Any, manifest_yaml: str) -> bool:
         else:
             getattr(api, replace_method)(name=name, body=doc)
         return True
-    except Exception:
-        logger.exception("Failed to replace %s/%s in %s", kind, name, namespace)
-        return False
+    except Exception as exc:
+        from kubeidea.core.exceptions import KubeAPIError
+        raise KubeAPIError(f"Action failed: {exc}") from exc
